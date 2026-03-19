@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>HIDE & SEEK – Online</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#07070d;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:'Share Tech Mono',monospace;color:#ccc;overflow-x:hidden}
+
+/* LOBBY */
+#lobby{display:flex;flex-direction:column;align-items:center;gap:18px;padding:20px;animation:fadeIn .5s ease}
+.ltitle{font-family:'Orbitron',monospace;font-size:clamp(28px,6vw,60px);font-weight:900;color:#0ff;letter-spacing:10px;text-shadow:0 0 30px rgba(0,255,255,.7);text-align:center}
+.lsub{font-size:11px;letter-spacing:5px;color:rgba(0,255,255,.4);text-transform:uppercase}
+.lcard{background:rgba(0,255,255,.04);border:1px solid rgba(0,255,255,.15);border-radius:4px;padding:18px 28px;max-width:500px;width:90vw}
+.lcard h3{font-family:'Orbitron',monospace;font-size:10px;letter-spacing:4px;margin-bottom:10px;color:rgba(0,255,255,.55)}
+.lcard p{font-size:12px;color:rgba(255,255,255,.55);line-height:1.85}
+.lcard p strong{color:#fff} .lcard p .cyan{color:#0ff} .lcard p .red{color:#f44}
+.nameinput{width:100%;background:rgba(0,255,255,.07);border:1px solid rgba(0,255,255,.3);border-radius:3px;padding:10px 14px;color:#0ff;font-family:'Share Tech Mono',monospace;font-size:14px;letter-spacing:2px;outline:none}
+.nameinput::placeholder{color:rgba(0,255,255,.25)}
+.nameinput:focus{border-color:rgba(0,255,255,.7);box-shadow:0 0 12px rgba(0,255,255,.2)}
+.startbtn{font-family:'Orbitron',monospace;font-size:14px;font-weight:700;letter-spacing:4px;padding:12px 44px;background:transparent;border:2px solid #0ff;color:#0ff;cursor:pointer;transition:all .2s;clip-path:polygon(10px 0%,100% 0%,calc(100% - 10px) 100%,0% 100%)}
+.startbtn:hover{background:rgba(0,255,255,.1);box-shadow:0 0 30px rgba(0,255,255,.4);transform:translateY(-2px)}
+.startbtn:disabled{opacity:.3;cursor:not-allowed}
+
+/* GAME */
+#gameWrap{display:none;flex-direction:column;align-items:center;gap:5px;padding:10px}
+#topBar{width:min(800px,96vw);display:flex;align-items:center;justify-content:space-between;padding:2px 4px}
+#phaseLabel{font-family:'Orbitron',monospace;font-size:10px;letter-spacing:3px;color:#0ff;min-width:150px}
+#timerDisplay{font-family:'Orbitron',monospace;font-size:30px;font-weight:900;color:#0ff;text-shadow:0 0 20px rgba(0,255,255,.6);min-width:62px;text-align:center}
+#timerDisplay.warn{color:#f44;text-shadow:0 0 20px rgba(255,68,68,.9);animation:hbeat .45s infinite}
+#roleTag{font-size:11px;letter-spacing:3px;min-width:170px;text-align:right}
+#canvasWrap{position:relative;width:min(800px,96vw);aspect-ratio:800/640;border:1px solid rgba(0,255,255,.2);box-shadow:0 0 50px rgba(0,255,255,.07);overflow:hidden}
+canvas{display:block;width:100%;height:100%}
+#scanlines{position:absolute;inset:0;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,.07) 2px,rgba(0,0,0,.07) 4px);pointer-events:none;z-index:2}
+#overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:20;pointer-events:none}
+#overlayTitle{font-family:'Orbitron',monospace;font-size:clamp(22px,4vw,44px);font-weight:900;letter-spacing:7px;text-shadow:0 0 30px currentColor;display:none}
+#overlayMsg{font-size:12px;letter-spacing:3px;margin-top:12px;color:rgba(255,255,255,.6);display:none}
+#waitMsg{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-family:'Orbitron',monospace;font-size:15px;letter-spacing:4px;color:#0ff;text-align:center;text-shadow:0 0 20px rgba(0,255,255,.5)}
+#statusBar{width:min(800px,96vw);font-size:11px;letter-spacing:2px;color:rgba(255,255,255,.35);text-align:center;padding:2px}
+#ctrlHint{font-size:10px;letter-spacing:2px;color:rgba(255,255,255,.18);margin-top:2px}
+
+@keyframes fadeIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@keyframes hbeat{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
+@keyframes spin{from{transform:rotate(0)}to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+
+<!-- LOBBY -->
+<div id="lobby">
+  <div class="ltitle">HIDE &amp; SEEK</div>
+  <div class="lsub">Online Multiplayer</div>
+  <div class="lcard">
+    <h3>ENTER YOUR NAME</h3>
+    <input id="nameInput" class="nameinput" maxlength="16" placeholder="your nickname..." autocomplete="off">
+  </div>
+  <div class="lcard">
+    <h3>HOW TO PLAY</h3>
+    <p>
+      One player is the <span class="cyan">Hider</span>, the other is the <span class="red">Seeker</span>.<br><br>
+      <strong>Hiding phase (30s):</strong> Seeker's screen is dark. Hider finds a spot and presses <strong>E</strong> to disguise.<br><br>
+      <strong>Seeking phase (60s):</strong> Seeker hunts. Avoid the <span class="red">vision cone</span>. Press <strong>E</strong> near furniture to hide or unhide. Seeker presses <strong>E</strong> to <em>inspect</em> nearby furniture.<br><br>
+      Hider wins by surviving 60 seconds. Seeker wins by spotting or inspecting the hider.
+    </p>
+  </div>
+  <button class="startbtn" id="startBtn">▶ FIND MATCH</button>
+</div>
+
+<!-- GAME -->
+<div id="gameWrap">
+  <div id="topBar">
+    <span id="phaseLabel">WAITING</span>
+    <span id="timerDisplay">--</span>
+    <span id="roleTag"></span>
+  </div>
+  <div id="canvasWrap">
+    <canvas id="canvas" width="800" height="640"></canvas>
+    <div id="scanlines"></div>
+    <div id="overlay">
+      <div id="waitMsg">Connecting...</div>
+      <div id="overlayTitle"></div>
+      <div id="overlayMsg"></div>
+    </div>
+  </div>
+  <div id="statusBar">—</div>
+  <div id="ctrlHint">WASD/Arrows to move  ·  E to hide/inspect  ·  R to restart after game</div>
+</div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+// ============================================================
+//  CONSTANTS
+// ============================================================
+const TILE=40, COLS=20, ROWS=16, CW=800, CH=640;
+const VISION_RANGE=195, VISION_FOV=Math.PI/2;
+const INSPECT_R=64, INTERACT_R=58, INSPECT_DUR=2.0;
+
+const ROOMS_VIS = [
+  {x:1,y:1,w:5,h:6,col:'#12120e',name:'Living Room', lx:3.5,ly:1.7},
+  {x:7,y:1,w:6,h:6,col:'#0e0e12',name:'Study',       lx:10, ly:1.7},
+  {x:14,y:1,w:5,h:6,col:'#100e12',name:'Bedroom',    lx:16.5,ly:1.7},
+  {x:1,y:8,w:5,h:7,col:'#100e0e',name:'Kitchen',     lx:3.5,ly:8.7},
+  {x:7,y:8,w:6,h:7,col:'#0e1010',name:'Hallway',     lx:10, ly:8.7},
+  {x:14,y:8,w:5,h:7,col:'#0e100a',name:'Storage',    lx:16.5,ly:8.7},
+];
+
+// ============================================================
+//  STATE
+// ============================================================
+let socket, myRole=null;
+let gameMap=null, gameFurniture=[];
+let gameState=null;  // latest state from server
+let keys={}, prevE=false, prevR=false;
+let flashCyan=0, flashRed=0;
+let inspectAnim={};  // furnId → {timer, prog}
+
+const canvas=document.getElementById('canvas');
+const ctx=canvas.getContext('2d');
+
+// ============================================================
+//  AUDIO
+// ============================================================
+let actx=null;
+function getACtx(){if(!actx)actx=new(window.AudioContext||window.webkitAudioContext)();return actx;}
+function tone(freq,dur,type='sine',vol=.22){
+  try{
+    const a=getACtx(),o=a.createOscillator(),g=a.createGain();
+    o.connect(g);g.connect(a.destination);
+    o.type=type;o.frequency.value=freq;
+    g.gain.setValueAtTime(vol,a.currentTime);
+    g.gain.exponentialRampToValueAtTime(.001,a.currentTime+dur);
+    o.start();o.stop(a.currentTime+dur);
+  }catch(e){}
+}
+const sfx={
+  hide:    ()=>{tone(440,.08);setTimeout(()=>tone(880,.08),80);},
+  unhide:  ()=>{tone(880,.08);setTimeout(()=>tone(440,.08),80);},
+  caught:  ()=>{[300,200,150].forEach((f,i)=>setTimeout(()=>tone(f,.3,'sawtooth',.32),i*190));},
+  win:     ()=>{[523,659,784,1047].forEach((f,i)=>setTimeout(()=>tone(f,.22),i*120));},
+  wakeup:  ()=>{tone(180,.4,'square',.18);setTimeout(()=>tone(360,.3,'square',.18),350);},
+  tick:    ()=>tone(900,.04,'square',.13),
+  inspect: ()=>tone(440,.12,'triangle',.18),
+};
+
+// ============================================================
+//  CONNECT + SOCKET EVENTS
+// ============================================================
+function connect(){
+  socket=io();
+
+  socket.on('connect',()=>{
+    const name=document.getElementById('nameInput').value.trim()||'Player';
+    socket.emit('join',{name});
+  });
+
+  socket.on('waiting',({msg})=>{
+    setWaitMsg(msg);
+  });
+
+  socket.on('joined',({role,roomId,map,furniture})=>{
+    myRole=role;
+    gameMap=map;
+    gameFurniture=furniture.map(f=>({...f}));
+    setWaitMsg('Waiting for opponent...\nRoom: '+roomId);
+    document.getElementById('roleTag').textContent='YOU: '+(role==='hider'?'🟦 HIDER':'🔴 SEEKER');
+    document.getElementById('roleTag').style.color=role==='hider'?'#0ff':'#f44';
+  });
+
+  socket.on('start',({phase,timer})=>{
+    hideWaitMsg();
+    document.getElementById('phaseLabel').textContent=phase==='hiding'?'HIDING PHASE':'SEEKING PHASE';
+    document.getElementById('timerDisplay').textContent=Math.ceil(timer);
+    document.getElementById('statusBar').textContent=phase==='hiding'?'Hiding phase started!':'Seeking phase — run or hide!';
+    if(phase==='seeking') sfx.wakeup();
+  });
+
+  socket.on('phaseChange',({phase})=>{
+    document.getElementById('phaseLabel').textContent='SEEKING PHASE';
+    document.getElementById('phaseLabel').style.color='#f44';
+    sfx.wakeup(); flashRed=.3;
+  });
+
+  socket.on('state',(s)=>{
+    const prev=gameState;
+    gameState=s;
+
+    // Sound: tick
+    if(prev){
+      const prevT=Math.ceil(prev.timer), newT=Math.ceil(s.timer);
+      if(newT!==prevT&&newT<=10&&newT>0&&s.phase==='seeking') sfx.tick();
+    }
+
+    // Update inspect animations
+    for(const fid in inspectAnim){
+      inspectAnim[fid].timer=Math.max(0,inspectAnim[fid].timer-0.033);
+      inspectAnim[fid].prog=1-(inspectAnim[fid].timer/INSPECT_DUR);
+    }
+    if(s.inspecting){
+      const fid=s.inspecting.furnId;
+      if(!inspectAnim[fid]) sfx.inspect();
+      inspectAnim[fid]={timer:s.inspecting.timer, prog:1-(s.inspecting.timer/INSPECT_DUR)};
+    }
+  });
+
+  socket.on('inspectStart',({furnId})=>{
+    inspectAnim[furnId]={timer:INSPECT_DUR,prog:0};
+    sfx.inspect();
+  });
+  socket.on('inspectEnd',({furnId})=>{
+    delete inspectAnim[furnId];
+  });
+
+  socket.on('gameOver',({winner,msg})=>{
+    const isWin=(myRole==='hider'&&winner==='hider')||(myRole==='seeker'&&winner==='seeker');
+    if(isWin){sfx.win();flashCyan=1;}else{sfx.caught();flashRed=1;}
+    showEndOverlay(isWin?'YOU WIN!':'YOU LOSE!', msg, isWin?'#00ffff':'#ff4444');
+  });
+
+  socket.on('playerLeft',({msg})=>{
+    showEndOverlay('DISCONNECTED', msg, '#888888');
+  });
+
+  socket.on('restartVote',({votes})=>{
+    document.getElementById('statusBar').textContent=`Restart vote: ${votes}/2 — press R to vote`;
+  });
+}
+
+// ============================================================
+//  INPUT LOOP — sends to server
+// ============================================================
+setInterval(()=>{
+  if(!socket||!gameState||gameState.phase==='waiting') return;
+  const eNow=keys['KeyE']||keys['e'];
+  const rNow=keys['KeyR']||keys['r'];
+  const hidePressed=!prevE&&eNow;
+  const inspectPressed=hidePressed&&myRole==='seeker';  // same key, server handles by role
+  const restartPressed=!prevR&&rNow;
+  prevE=eNow; prevR=rNow;
+
+  if(hidePressed&&myRole==='hider') sfx.hide();
+
+  if(restartPressed&&(gameState.phase==='won'||gameState.phase==='lost')){
+    socket.emit('restart');
+    return;
+  }
+
+  socket.emit('input',{
+    keys:{
+      left:  !!(keys['ArrowLeft'] ||keys['KeyA']),
+      right: !!(keys['ArrowRight']||keys['KeyD']),
+      up:    !!(keys['ArrowUp']   ||keys['KeyW']),
+      down:  !!(keys['ArrowDown'] ||keys['KeyS']),
+    },
+    hidePressed:    myRole==='hider'&&hidePressed,
+    inspectPressed: myRole==='seeker'&&eNow, // hold E to inspect
+  });
+},33);
+
+// ============================================================
+//  RENDER
+// ============================================================
+function render(){
+  if(!gameMap){ctx.fillStyle='#07070d';ctx.fillRect(0,0,CW,CH);return;}
+
+  drawMap();
+  drawFurniture();
+
+  if(!gameState){return;}
+  const s=gameState;
+
+  if(s.phase==='hiding'&&myRole==='seeker'){
+    // Seeker sees dark screen during hiding
+    ctx.save();ctx.globalAlpha=.92;ctx.fillStyle='#03030a';ctx.fillRect(0,0,CW,CH);ctx.restore();
+    ctx.save();ctx.fillStyle='rgba(0,255,255,.5)';ctx.font='bold 13px "Share Tech Mono"';
+    ctx.textAlign='center';ctx.fillText('— SLEEPING — SEEKER ACTIVATES SOON —',CW/2,CH/2);ctx.restore();
+    drawTimer(s);return;
+  }
+
+  // Draw seeker vision cone
+  if(s.seeker&&s.phase==='seeking') drawVisionCone(s.seeker);
+  // Inspect rings
+  drawInspectRings(s);
+  // Hider
+  if(s.hider) drawHider(s);
+  // Seeker
+  if(s.seeker) drawSeekerBody(s.seeker);
+  // Self indicator glow
+  drawSelfGlow(s);
+
+  if(s.phase==='hiding') drawHidingBanner(s);
+  drawTimer(s);
+  drawFlashes();
+}
+
+function drawMap(){
+  ctx.fillStyle='#0a0a10';ctx.fillRect(0,0,CW,CH);
+  for(const r of ROOMS_VIS){
+    ctx.fillStyle=r.col;ctx.fillRect(r.x*TILE,r.y*TILE,r.w*TILE,r.h*TILE);
+    ctx.strokeStyle='rgba(255,255,255,.018)';ctx.lineWidth=.5;
+    for(let c=r.x;c<=r.x+r.w;c++){ctx.beginPath();ctx.moveTo(c*TILE,r.y*TILE);ctx.lineTo(c*TILE,(r.y+r.h)*TILE);ctx.stroke();}
+    for(let rr=r.y;rr<=r.y+r.h;rr++){ctx.beginPath();ctx.moveTo(r.x*TILE,rr*TILE);ctx.lineTo((r.x+r.w)*TILE,rr*TILE);ctx.stroke();}
+    ctx.fillStyle='rgba(255,255,255,.07)';ctx.font='9px "Share Tech Mono"';ctx.textAlign='center';
+    ctx.fillText(r.name.toUpperCase(),r.lx*TILE,r.ly*TILE);
+  }
+  for(let row=0;row<ROWS;row++) for(let col=0;col<COLS;col++){
+    if(gameMap[row][col]===1){
+      const x=col*TILE,y=row*TILE;
+      const g=ctx.createLinearGradient(x,y,x+TILE,y+TILE);
+      g.addColorStop(0,'#1e1e26');g.addColorStop(1,'#16161c');
+      ctx.fillStyle=g;ctx.fillRect(x,y,TILE,TILE);
+      ctx.strokeStyle='rgba(80,80,110,.3)';ctx.lineWidth=.8;ctx.strokeRect(x+.4,y+.4,TILE-.8,TILE-.8);
+    }
+  }
+}
+
+function drawFurniture(){
+  if(!gameFurniture||!gameState) return;
+  const inspectedIds=gameState.furniture?gameState.furniture.filter(f=>f.inspectedBy).map(f=>f.id):[];
+  for(const f of gameFurniture){
+    const x=f.tx*TILE,y=f.ty*TILE,w=f.tw*TILE,h=f.th*TILE;
+    const done=inspectedIds.includes(f.id);
+    ctx.save();ctx.globalAlpha=done?.28:1;
+    ctx.fillStyle=f.col;ctx.fillRect(x+2,y+2,w-4,h-4);
+    ctx.fillStyle='rgba(255,255,255,.06)';ctx.fillRect(x+2,y+2,w-4,Math.min(4,h-4));
+    if(f.canHide&&!done){
+      ctx.strokeStyle='rgba(255,210,60,.22)';ctx.lineWidth=1;ctx.strokeRect(x+2,y+2,w-4,h-4);
+    }
+    ctx.fillStyle='rgba(255,255,255,.2)';ctx.font='7px "Share Tech Mono"';ctx.textAlign='center';
+    ctx.fillText(f.name,x+w/2,y+h/2+3);
+    if(done){ctx.fillStyle='rgba(255,60,60,.45)';ctx.font='bold 14px monospace';ctx.fillText('✗',x+w/2,y+h/2+5);}
+    ctx.restore();
+  }
+}
+
+function drawVisionCone(sk){
+  ctx.save();
+  ctx.globalAlpha=.11;ctx.fillStyle='#ff3030';
+  ctx.beginPath();ctx.moveTo(sk.x,sk.y);
+  ctx.arc(sk.x,sk.y,VISION_RANGE,sk.facing-VISION_FOV/2,sk.facing+VISION_FOV/2);
+  ctx.closePath();ctx.fill();
+  ctx.globalAlpha=.22;ctx.strokeStyle='#ff3030';ctx.lineWidth=1;
+  for(const s of[-1,1]){
+    ctx.beginPath();ctx.moveTo(sk.x,sk.y);
+    ctx.lineTo(sk.x+Math.cos(sk.facing+s*VISION_FOV/2)*VISION_RANGE,sk.y+Math.sin(sk.facing+s*VISION_FOV/2)*VISION_RANGE);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawInspectRings(s){
+  for(const fid in inspectAnim){
+    const f=gameFurniture.find(f=>f.id===+fid);
+    if(!f) continue;
+    const cx=(f.tx+f.tw/2)*TILE, cy=(f.ty+f.th/2)*TILE;
+    const {timer,prog}=inspectAnim[fid];
+    ctx.save();
+    ctx.globalAlpha=.8;ctx.strokeStyle='#ff8800';ctx.lineWidth=2;
+    ctx.beginPath();ctx.arc(cx,cy,INSPECT_R*.75,-Math.PI/2,-Math.PI/2+Math.PI*2*prog);ctx.stroke();
+    ctx.globalAlpha=.15;
+    const pr=INSPECT_R*.75+Math.sin(Date.now()/120)*4;
+    ctx.beginPath();ctx.arc(cx,cy,pr,0,Math.PI*2);ctx.stroke();
+    ctx.restore();
+  }
+}
+
+function drawHider(s){
+  const h=s.hider;
+  if(!h) return;
+
+  // Danger highlight when seeker is inspecting hider's furniture
+  const isMyFurn = s.inspecting && h.hidingInId===s.inspecting.furnId;
+
+  if(h.hidden){
+    const f=gameFurniture.find(f=>f.id===h.hidingInId);
+    if(!f) return;
+    const danger=isMyFurn;
+    ctx.save();
+    ctx.globalAlpha=(.35+Math.sin(Date.now()/90)*.25)*(danger?1.2:1);
+    ctx.strokeStyle=danger?'#ff4444':'#00ffff';ctx.lineWidth=danger?3:2;
+    ctx.setLineDash(danger?[]:[4,4]);
+    ctx.strokeRect(f.tx*TILE+2,f.ty*TILE+2,f.tw*TILE-4,f.th*TILE-4);
+    ctx.restore();
+    // Only show position to the hider themselves or everyone (spectating)
+    if(myRole!=='hider') return;
+    // Draw small dot for self
+    const grd=ctx.createRadialGradient(h.x,h.y,0,h.x,h.y,14);
+    grd.addColorStop(0,'rgba(0,255,255,.25)');grd.addColorStop(1,'rgba(0,255,255,0)');
+    ctx.fillStyle=grd;ctx.beginPath();ctx.arc(h.x,h.y,14,0,Math.PI*2);ctx.fill();
+    return;
+  }
+
+  const {x,y}=h;
+  const grd=ctx.createRadialGradient(x,y,0,x,y,20);
+  grd.addColorStop(0,'rgba(0,255,255,.5)');grd.addColorStop(1,'rgba(0,255,255,0)');
+  ctx.fillStyle=grd;ctx.beginPath();ctx.arc(x,y,20,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#00ffff';ctx.beginPath();ctx.arc(x,y,9,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='rgba(0,0,0,.5)';ctx.beginPath();ctx.arc(x,y,4,0,Math.PI*2);ctx.fill();
+  // Name tag
+  if(h.name){
+    ctx.fillStyle='rgba(0,255,255,.6)';ctx.font='9px "Share Tech Mono"';ctx.textAlign='center';
+    ctx.fillText(h.name,x,y-14);
+  }
+
+  // [E] prompt for hider near furniture
+  if(myRole==='hider'&&gameState&&gameState.self){
+    const self=gameState.self;
+    const nearFurn=findNearFurn(self);
+    if(nearFurn){
+      const fx=(nearFurn.tx+nearFurn.tw/2)*TILE, fy=nearFurn.ty*TILE-8;
+      ctx.save();ctx.globalAlpha=.85+Math.sin(Date.now()/380)*.15;
+      ctx.fillStyle='#ffdd00';ctx.font='bold 11px "Share Tech Mono"';ctx.textAlign='center';
+      ctx.fillText('[E] '+(self.hidden?'Unhide':'Hide'),fx,fy+Math.sin(Date.now()/380)*2.5);
+      ctx.restore();
+    }
+  }
+}
+
+function drawSeekerBody(sk){
+  const {x,y}=sk;
+  const grd=ctx.createRadialGradient(x,y,0,x,y,22);
+  grd.addColorStop(0,'rgba(255,70,70,.55)');grd.addColorStop(1,'rgba(255,70,70,0)');
+  ctx.fillStyle=grd;ctx.beginPath();ctx.arc(x,y,22,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#ff4444';ctx.beginPath();ctx.arc(x,y,10,0,Math.PI*2);ctx.fill();
+  const ex=x+Math.cos(sk.facing)*6.5, ey=y+Math.sin(sk.facing)*6.5;
+  ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(ex,ey,3,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#300';ctx.beginPath();ctx.arc(ex,ey,1.5,0,Math.PI*2);ctx.fill();
+  if(sk.name){
+    ctx.fillStyle='rgba(255,80,80,.7)';ctx.font='9px "Share Tech Mono"';ctx.textAlign='center';
+    ctx.fillText(sk.name,x,y-14);
+  }
+  // [E] inspect prompt for seeker
+  if(myRole==='seeker'&&gameState){
+    const nearFurn=findNearFurn({x,y});
+    if(nearFurn){
+      const fx=(nearFurn.tx+nearFurn.tw/2)*TILE, fy=nearFurn.ty*TILE-8;
+      ctx.save();ctx.globalAlpha=.85+Math.sin(Date.now()/380)*.15;
+      ctx.fillStyle='#ff8844';ctx.font='bold 11px "Share Tech Mono"';ctx.textAlign='center';
+      ctx.fillText('[E] Inspect',fx,fy+Math.sin(Date.now()/380)*2.5);
+      ctx.restore();
+    }
+  }
+}
+
+function drawSelfGlow(s){
+  // Subtle ring around your own character so you know which one is you
+  if(!s) return;
+  let sx,sy;
+  if(myRole==='hider'&&s.hider&&!s.hider.hidden){sx=s.hider.x;sy=s.hider.y;}
+  else if(myRole==='seeker'&&s.seeker){sx=s.seeker.x;sy=s.seeker.y;}
+  else return;
+  ctx.save();
+  ctx.globalAlpha=.35;
+  ctx.strokeStyle=myRole==='hider'?'#0ff':'#f44';
+  ctx.lineWidth=1.5;
+  ctx.setLineDash([3,4]);
+  ctx.beginPath();ctx.arc(sx,sy,14,0,Math.PI*2);ctx.stroke();
+  ctx.restore();
+}
+
+function drawHidingBanner(s){
+  ctx.save();ctx.globalAlpha=.22;ctx.fillStyle='#000018';ctx.fillRect(0,0,CW,CH);ctx.restore();
+  ctx.save();ctx.globalAlpha=.75;ctx.fillStyle='#00ccff';ctx.font='bold 12px "Share Tech Mono"';
+  ctx.textAlign='center';ctx.fillText('⏰ SEEKER SLEEPING — HIDE NOW! ('+Math.max(0,Math.ceil(s.timer))+'s)',CW/2,22);
+  ctx.restore();
+}
+
+function drawTimer(s){
+  if(!s) return;
+  const t=document.getElementById('timerDisplay');
+  const v=Math.max(0,Math.ceil(s.timer));
+  t.textContent=String(v).padStart(2,'0');
+  if(v<=10&&s.phase==='seeking') t.classList.add('warn'); else t.classList.remove('warn');
+  document.getElementById('phaseLabel').textContent=s.phase==='hiding'?'HIDING PHASE':'SEEKING PHASE';
+  document.getElementById('phaseLabel').style.color=s.phase==='hiding'?'#0ff':'#f44';
+  // Status msg
+  const sb=document.getElementById('statusBar');
+  if(s.phase==='hiding'&&myRole==='hider'){
+    const self=s.self;
+    if(self&&self.hidden) sb.textContent='Hidden in furniture · E = unhide';
+    else if(self&&findNearFurn(self)) sb.textContent='Press E to hide in nearby furniture';
+    else sb.textContent='Find a hiding spot!';
+  } else if(s.phase==='seeking'&&myRole==='hider'){
+    if(s.self&&s.self.hidden) sb.textContent='Hiding · watch for inspect ring!';
+    else sb.textContent='Move carefully — avoid the red vision cone!';
+  } else if(myRole==='seeker'&&s.phase==='seeking'){
+    sb.textContent='Hunt the hider! Press E near furniture to inspect.';
+  }
+}
+
+function drawFlashes(){
+  if(flashCyan>0){ctx.save();ctx.globalAlpha=flashCyan*.45;ctx.fillStyle='#0ff';ctx.fillRect(0,0,CW,CH);ctx.restore();flashCyan=Math.max(0,flashCyan-.04);}
+  if(flashRed>0){ctx.save();ctx.globalAlpha=flashRed*.5;ctx.fillStyle='#f44';ctx.fillRect(0,0,CW,CH);ctx.restore();flashRed=Math.max(0,flashRed-.035);}
+}
+
+// ============================================================
+//  HELPERS
+// ============================================================
+function findNearFurn(p){
+  let best=INTERACT_R,found=null;
+  for(const f of gameFurniture){
+    if(!f.canHide) continue;
+    const d=Math.hypot(p.x-(f.tx+f.tw/2)*TILE,p.y-(f.ty+f.th/2)*TILE);
+    if(d<best){best=d;found=f;}
+  }
+  return found;
+}
+
+// ============================================================
+//  OVERLAY HELPERS
+// ============================================================
+function setWaitMsg(msg){
+  const el=document.getElementById('waitMsg');
+  el.style.display='block';
+  el.innerHTML=msg.replace('\n','<br>');
+}
+function hideWaitMsg(){ document.getElementById('waitMsg').style.display='none'; }
+function showEndOverlay(title,msg,col){
+  const ot=document.getElementById('overlayTitle'), om=document.getElementById('overlayMsg');
+  ot.textContent=title; ot.style.color=col; ot.style.display='block';
+  om.textContent=msg+' — Press R to request restart'; om.style.display='block';
+}
+
+// ============================================================
+//  INPUT
+// ============================================================
+document.addEventListener('keydown',e=>{
+  keys[e.code]=true;
+  if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code)) e.preventDefault();
+});
+document.addEventListener('keyup',e=>{ keys[e.code]=false; });
+
+// ============================================================
+//  RENDER LOOP
+// ============================================================
+function loop(){
+  requestAnimationFrame(loop);
+  render();
+}
+loop();
+
+// ============================================================
+//  START BUTTON
+// ============================================================
+document.getElementById('startBtn').addEventListener('click',()=>{
+  const name=document.getElementById('nameInput').value.trim();
+  if(!name){document.getElementById('nameInput').focus();return;}
+  document.getElementById('startBtn').disabled=true;
+  document.getElementById('lobby').style.display='none';
+  document.getElementById('gameWrap').style.display='flex';
+  connect();
+});
+document.getElementById('nameInput').addEventListener('keydown',e=>{
+  if(e.key==='Enter') document.getElementById('startBtn').click();
+});
+</script>
+</body>
+</html>
